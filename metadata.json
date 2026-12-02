@@ -1,0 +1,6 @@
+{
+  "name": "RIKZEN SAFE WORLD",
+  "description": "Your Digital World. One Secure Place. Secure personal digital management platform for websites, digital ID cards, encrypted vault credentials, AI prompts, and QR verification.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

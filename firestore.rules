@@ -1,0 +1,474 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -----------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function userProfileExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // -----------------------------------------------------------------------
+    // Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
+    // -----------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'rswId', 'displayName', 'email', 'verifiedMember',
+        'themePreference', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'rswId', 'displayName', 'email', 'photoURL',
+        'verifiedMember', 'bio', 'recoveryEmail', 'themePreference',
+        'createdAt', 'updatedAt'
+      ])
+      && data.uid is string && data.uid == userId && data.uid == request.auth.uid && data.uid.size() <= 128 && isValidId(data.uid)
+      && data.rswId is string && data.rswId.size() <= 32 && data.rswId.matches('^RSW-[0-9]{4}-[0-9]{4,6}$')
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 254 && data.email == request.auth.token.email
+      && isOptString(data, 'photoURL', 120000)
+      && data.verifiedMember is bool && data.verifiedMember == true
+      && isOptString(data, 'bio', 500)
+      && isOptString(data, 'recoveryEmail', 254)
+      && data.themePreference is string && data.themePreference in ['dark', 'light']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidWebsiteRecord(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'url', 'category', 'status', 'qrCodeValue', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'name', 'url', 'logoUrl', 'description', 'category',
+        'adminPanelUrl', 'googleAiStudioEmail', 'chatgptEmail', 'netlifyEmail',
+        'firebaseEmail', 'githubEmail', 'chatgptPrompt', 'projectNotes',
+        'status', 'qrCodeValue', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 && isValidId(data.ownerId)
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+      && data.url is string && data.url.size() >= 4 && data.url.size() <= 1000
+      && isOptString(data, 'logoUrl', 120000)
+      && isOptString(data, 'description', 1500)
+      && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+      && isOptString(data, 'adminPanelUrl', 1000)
+      && isOptString(data, 'googleAiStudioEmail', 254)
+      && isOptString(data, 'chatgptEmail', 254)
+      && isOptString(data, 'netlifyEmail', 254)
+      && isOptString(data, 'firebaseEmail', 254)
+      && isOptString(data, 'githubEmail', 254)
+      && isOptString(data, 'chatgptPrompt', 12000)
+      && isOptString(data, 'projectNotes', 8000)
+      && data.status is string && data.status in ['active', 'maintenance', 'archived']
+      && data.qrCodeValue is string && data.qrCodeValue.size() >= 4 && data.qrCodeValue.size() <= 1024
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidEncryptedPayload(enc) {
+      return enc is map
+        && enc.keys().hasAll(['ciphertext', 'iv', 'authTag', 'algorithm', 'keyVersion'])
+        && enc.keys().hasOnly(['ciphertext', 'iv', 'authTag', 'algorithm', 'keyVersion'])
+        && enc.ciphertext is string && enc.ciphertext.size() >= 1 && enc.ciphertext.size() <= 16000
+        && enc.iv is string && enc.iv.size() >= 8 && enc.iv.size() <= 64
+        && enc.authTag is string && enc.authTag.size() >= 8 && enc.authTag.size() <= 64
+        && enc.algorithm is string && enc.algorithm == 'AES-256-GCM'
+        && enc.keyVersion is int && enc.keyVersion >= 1 && enc.keyVersion <= 100;
+    }
+
+    function isValidVaultRecord(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'category', 'title', 'hasEncryptedSecret', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'category', 'title', 'accountEmail', 'accountUrl',
+        'username', 'projectNotes', 'hasEncryptedSecret', 'encryptedSecret',
+        'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 && isValidId(data.ownerId)
+      && data.category is string && data.category in [
+        'Google AI Studio', 'ChatGPT', 'Netlify', 'Firebase', 'GitHub',
+        'Website Credentials', 'API Keys', 'Important Notes', 'Recovery Information'
+      ]
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+      && isOptString(data, 'accountEmail', 254)
+      && isOptString(data, 'accountUrl', 1000)
+      && isOptString(data, 'username', 160)
+      && isOptString(data, 'projectNotes', 6000)
+      && data.hasEncryptedSecret is bool
+      && (
+        (data.hasEncryptedSecret == false && !('encryptedSecret' in data)) ||
+        (data.hasEncryptedSecret == true && ('encryptedSecret' in data) && isValidEncryptedPayload(data.encryptedSecret))
+      )
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAiPrompt(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'title', 'projectName', 'platform', 'category',
+        'promptText', 'isFavorite', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'title', 'projectName', 'platform', 'category',
+        'promptText', 'isFavorite', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 && isValidId(data.ownerId)
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+      && data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 120
+      && data.platform is string && data.platform in ['ChatGPT', 'Google AI Studio', 'Both']
+      && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+      && data.promptText is string && data.promptText.size() >= 1 && data.promptText.size() <= 20000
+      && data.isFavorite is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidDigitalId(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'rswId', 'displayName', 'email', 'verifiedStatus',
+        'verificationToken', 'issuedAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'rswId', 'displayName', 'email', 'photoURL',
+        'verifiedStatus', 'verificationToken', 'issuedAt', 'updatedAt'
+      ])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 && isValidId(data.ownerId)
+      && data.rswId is string && data.rswId.size() <= 32 && data.rswId.matches('^RSW-[0-9]{4}-[0-9]{4,6}$')
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 254 && data.email == request.auth.token.email
+      && isOptString(data, 'photoURL', 120000)
+      && data.verifiedStatus is string && data.verifiedStatus.size() >= 1 && data.verifiedStatus.size() <= 80
+      && data.verificationToken is string && data.verificationToken.size() >= 16 && data.verificationToken.size() <= 1024
+      && data.issuedAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidQrRecord(data, userId) {
+      return data.keys().hasAll(['ownerId', 'label', 'qrType', 'payload', 'createdAt'])
+      && data.keys().hasOnly(['ownerId', 'label', 'qrType', 'payload', 'linkedEntityId', 'createdAt'])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 && isValidId(data.ownerId)
+      && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+      && data.qrType is string && data.qrType in ['website', 'identity', 'digital_id', 'trusted_device']
+      && data.payload is string && data.payload.size() >= 4 && data.payload.size() <= 1024
+      && isOptString(data, 'linkedEntityId', 128)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidSecuritySettings(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'autoLockEnabled', 'autoLockMinutes', 'pinEnabled', 'qrUnlockEnabled', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'autoLockEnabled', 'autoLockMinutes', 'pinEnabled',
+        'pinHash', 'pinSalt', 'pinMac', 'qrUnlockEnabled', 'updatedAt'
+      ])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 && isValidId(data.ownerId)
+      && data.autoLockEnabled is bool
+      && data.autoLockMinutes is int && data.autoLockMinutes in [1, 5, 10, 15]
+      && data.pinEnabled is bool
+      && isOptString(data, 'pinHash', 256)
+      && isOptString(data, 'pinSalt', 128)
+      && isOptString(data, 'pinMac', 128)
+      && data.qrUnlockEnabled is bool
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidTrustedDevice(data, userId, deviceId) {
+      return data.keys().hasAll([
+        'ownerId', 'deviceId', 'deviceName', 'deviceSignature', 'userAgentSummary', 'lastVerifiedAt', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'deviceId', 'deviceName', 'deviceSignature', 'userAgentSummary', 'lastVerifiedAt', 'createdAt'
+      ])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 && isValidId(data.ownerId)
+      && data.deviceId is string && data.deviceId == deviceId && data.deviceId.size() >= 8 && data.deviceId.size() <= 128 && isValidId(data.deviceId)
+      && data.deviceName is string && data.deviceName.size() >= 2 && data.deviceName.size() <= 80
+      && data.deviceSignature is string && data.deviceSignature.size() >= 32 && data.deviceSignature.size() <= 128
+      && data.userAgentSummary is string && data.userAgentSummary.size() <= 160
+      && data.lastVerifiedAt is timestamp
+      && data.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(data, userId) {
+      return data.keys().hasAll(['ownerId', 'eventType', 'description', 'createdAt'])
+      && data.keys().hasOnly(['ownerId', 'eventType', 'description', 'deviceLabel', 'createdAt'])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 && isValidId(data.ownerId)
+      && data.eventType is string && data.eventType in [
+        'login', 'logout', 'lock', 'unlock_pin', 'unlock_qr', 'failed_unlock',
+        'vault_access', 'website_added', 'device_trusted', 'profile_updated', 'pin_updated'
+      ]
+      && data.description is string && data.description.size() >= 1 && data.description.size() <= 300
+      && isOptString(data, 'deviceLabel', 120)
+      && data.createdAt is timestamp;
+    }
+
+    // -----------------------------------------------------------------------
+    // 1. Atomic Sequence Counter (No PII — strictly monotonic +1)
+    // -----------------------------------------------------------------------
+    match /counters/{counterId} {
+      allow get: if isVerified() && counterId == 'userSequence';
+      allow list: if false;
+      allow create: if isVerified()
+        && counterId == 'userSequence'
+        && incoming().keys().hasAll(['current'])
+        && incoming().keys().hasOnly(['current'])
+        && incoming().current is int
+        && incoming().current == 1;
+      allow update: if isVerified()
+        && counterId == 'userSequence'
+        && incoming().keys().hasAll(['current'])
+        && incoming().keys().hasOnly(['current'])
+        && incoming().current is int
+        && existing().current is int
+        && incoming().current == existing().current + 1
+        && incoming().diff(existing()).affectedKeys().hasOnly(['current']);
+      allow delete: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. Users & Owner-Isolated Subcollections
+    // -----------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().rswId == existing().rswId
+        && incoming().email == existing().email
+        && incoming().verifiedMember == existing().verifiedMember
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Profile Details
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'bio', 'recoveryEmail', 'updatedAt']) ||
+          // Action: Update Theme Preference
+          incoming().diff(existing()).affectedKeys().hasOnly(['themePreference', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      // 2a. Websites
+      match /websites/{websiteId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(websiteId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId) && isValidId(websiteId)
+          && isValidWebsiteRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId) && isValidId(websiteId)
+          && isValidWebsiteRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit Website Details
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'url', 'logoUrl', 'description', 'category',
+              'adminPanelUrl', 'googleAiStudioEmail', 'chatgptEmail', 'netlifyEmail',
+              'firebaseEmail', 'githubEmail', 'chatgptPrompt', 'projectNotes',
+              'status', 'qrCodeValue', 'updatedAt'
+            ]) ||
+            // Action: Update Project Status
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(websiteId);
+      }
+
+      // 2b. Secure Vault Records (Encrypted Secrets Only)
+      match /vaultRecords/{recordId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId) && isValidId(recordId)
+          && isValidVaultRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId) && isValidId(recordId)
+          && isValidVaultRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit Vault Record Metadata & Re-Encrypted Secret
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'category', 'title', 'accountEmail', 'accountUrl', 'username',
+              'projectNotes', 'hasEncryptedSecret', 'encryptedSecret', 'updatedAt'
+            ])
+          );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+      }
+
+      // 2c. AI Prompts
+      match /prompts/{promptId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(promptId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId) && isValidId(promptId)
+          && isValidAiPrompt(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId) && isValidId(promptId)
+          && isValidAiPrompt(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Edit Prompt
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'projectName', 'platform', 'category', 'promptText', 'isFavorite', 'updatedAt'
+            ]) ||
+            // Action: Toggle Favorite
+            incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(promptId);
+      }
+
+      // 2d. Digital ID Cards
+      match /digitalIds/{cardId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(cardId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId) && cardId == 'primary'
+          && isValidDigitalId(incoming(), userId)
+          && incoming().issuedAt == request.time
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId) && cardId == 'primary'
+          && isValidDigitalId(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().rswId == existing().rswId
+          && incoming().email == existing().email
+          && incoming().issuedAt == existing().issuedAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Sync Profile Name/Photo or Rotate Signed Verification Token
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'verificationToken', 'updatedAt'])
+          );
+        allow delete: if false;
+      }
+
+      // 2e. QR Code Center Records
+      match /qrRecords/{qrId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(qrId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId) && isValidId(qrId)
+          && isValidQrRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && userProfileExists(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(qrId);
+      }
+
+      // 2f. Security Settings (Auto-Lock & Hashed PIN)
+      match /securitySettings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(userId) && settingId == 'config';
+        allow list: if false;
+        allow create: if isOwner(userId)
+          && isValidId(userId) && settingId == 'config'
+          && isValidSecuritySettings(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && userProfileExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId) && settingId == 'config'
+          && isValidSecuritySettings(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Update Auto-Lock or QR Unlock Policy
+            incoming().diff(existing()).affectedKeys().hasOnly(['autoLockEnabled', 'autoLockMinutes', 'qrUnlockEnabled', 'updatedAt']) ||
+            // Action: Set or Update 6-Digit Hashed PIN
+            incoming().diff(existing()).affectedKeys().hasOnly(['pinEnabled', 'pinHash', 'pinSalt', 'pinMac', 'autoLockEnabled', 'updatedAt'])
+          );
+        allow delete: if false;
+      }
+
+      // 2g. Trusted Devices
+      match /trustedDevices/{deviceId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(deviceId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId) && isValidId(deviceId)
+          && isValidTrustedDevice(incoming(), userId, deviceId)
+          && incoming().createdAt == request.time
+          && incoming().lastVerifiedAt == request.time
+          && userProfileExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId) && isValidId(deviceId)
+          && isValidTrustedDevice(incoming(), userId, deviceId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().deviceId == existing().deviceId
+          && incoming().deviceSignature == existing().deviceSignature
+          && incoming().createdAt == existing().createdAt
+          && incoming().lastVerifiedAt == request.time
+          && (
+            // Action: Rename or Touch Device Last Verified Timestamp
+            incoming().diff(existing()).affectedKeys().hasOnly(['deviceName', 'lastVerifiedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(deviceId);
+      }
+
+      // 2h. Immutable Activity & Login History Logs
+      match /activityLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId) && isValidId(logId)
+          && isValidActivityLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && userProfileExists(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(logId);
+      }
+    }
+  }
+}

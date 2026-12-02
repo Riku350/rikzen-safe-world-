@@ -1,0 +1,243 @@
+{
+  "entities": {
+    "Counter": {
+      "title": "Counter",
+      "description": "Atomic sequence counter for unique RSW user IDs (no PII).",
+      "type": "object",
+      "properties": {
+        "current": {
+          "type": "integer",
+          "description": "Current monotonic integer counter."
+        }
+      },
+      "required": ["current"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile owned strictly by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rswId": { "type": "string", "maxLength": 32, "pattern": "^RSW-[0-9]{4}-[0-9]{4,6}$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "photoURL": { "type": "string", "maxLength": 120000 },
+        "verifiedMember": { "type": "boolean" },
+        "bio": { "type": "string", "maxLength": 500 },
+        "recoveryEmail": { "type": "string", "maxLength": 254 },
+        "themePreference": { "type": "string", "enum": ["dark", "light"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "rswId", "displayName", "email", "verifiedMember", "themePreference", "createdAt", "updatedAt"]
+    },
+    "WebsiteRecord": {
+      "title": "WebsiteRecord",
+      "description": "Saved website, project deployment metadata, linked Gmail accounts, prompt, and QR payload.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "url": { "type": "string", "minLength": 4, "maxLength": 1000 },
+        "logoUrl": { "type": "string", "maxLength": 120000 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "adminPanelUrl": { "type": "string", "maxLength": 1000 },
+        "googleAiStudioEmail": { "type": "string", "maxLength": 254 },
+        "chatgptEmail": { "type": "string", "maxLength": 254 },
+        "netlifyEmail": { "type": "string", "maxLength": 254 },
+        "firebaseEmail": { "type": "string", "maxLength": 254 },
+        "githubEmail": { "type": "string", "maxLength": 254 },
+        "chatgptPrompt": { "type": "string", "maxLength": 12000 },
+        "projectNotes": { "type": "string", "maxLength": 8000 },
+        "status": { "type": "string", "enum": ["active", "maintenance", "archived"] },
+        "qrCodeValue": { "type": "string", "minLength": 4, "maxLength": 1024 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "url", "category", "status", "qrCodeValue", "createdAt", "updatedAt"]
+    },
+    "VaultRecord": {
+      "title": "VaultRecord",
+      "description": "Account metadata and AES-256-GCM encrypted secret payload (never plaintext secrets).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Google AI Studio",
+            "ChatGPT",
+            "Netlify",
+            "Firebase",
+            "GitHub",
+            "Website Credentials",
+            "API Keys",
+            "Important Notes",
+            "Recovery Information"
+          ]
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "accountEmail": { "type": "string", "maxLength": 254 },
+        "accountUrl": { "type": "string", "maxLength": 1000 },
+        "username": { "type": "string", "maxLength": 160 },
+        "projectNotes": { "type": "string", "maxLength": 6000 },
+        "hasEncryptedSecret": { "type": "boolean" },
+        "encryptedSecret": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "category", "title", "hasEncryptedSecret", "createdAt", "updatedAt"]
+    },
+    "AiPrompt": {
+      "title": "AiPrompt",
+      "description": "Saved ChatGPT or Google AI Studio engineering prompt.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "projectName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "platform": { "type": "string", "enum": ["ChatGPT", "Google AI Studio", "Both"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "promptText": { "type": "string", "minLength": 1, "maxLength": 20000 },
+        "isFavorite": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "projectName", "platform", "category", "promptText", "isFavorite", "createdAt", "updatedAt"]
+    },
+    "DigitalIdRecord": {
+      "title": "DigitalIdRecord",
+      "description": "User's Digital Identity Card metadata and backend-signed QR verification token.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rswId": { "type": "string", "maxLength": 32, "pattern": "^RSW-[0-9]{4}-[0-9]{4,6}$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "photoURL": { "type": "string", "maxLength": 120000 },
+        "verifiedStatus": { "type": "string", "maxLength": 80 },
+        "verificationToken": { "type": "string", "minLength": 16, "maxLength": 1024 },
+        "issuedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "rswId", "displayName", "email", "verifiedStatus", "verificationToken", "issuedAt", "updatedAt"]
+    },
+    "QrRecord": {
+      "title": "QrRecord",
+      "description": "Saved QR verification record in the QR Code Center (contains no sensitive secrets).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "qrType": { "type": "string", "enum": ["website", "identity", "digital_id", "trusted_device"] },
+        "payload": { "type": "string", "minLength": 4, "maxLength": 1024 },
+        "linkedEntityId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "label", "qrType", "payload", "createdAt"]
+    },
+    "SecuritySettings": {
+      "title": "SecuritySettings",
+      "description": "Auto-lock timer, hashed 6-digit PIN credentials, and QR unlock preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "autoLockEnabled": { "type": "boolean" },
+        "autoLockMinutes": { "type": "integer", "enum": [1, 5, 10, 15] },
+        "pinEnabled": { "type": "boolean" },
+        "pinHash": { "type": "string", "maxLength": 256 },
+        "pinSalt": { "type": "string", "maxLength": 128 },
+        "pinMac": { "type": "string", "maxLength": 128 },
+        "qrUnlockEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "autoLockEnabled", "autoLockMinutes", "pinEnabled", "qrUnlockEnabled", "updatedAt"]
+    },
+    "TrustedDevice": {
+      "title": "TrustedDevice",
+      "description": "Verified trusted device registered for short-lived single-use QR unlock approvals.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "minLength": 8, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "deviceSignature": { "type": "string", "minLength": 32, "maxLength": 128 },
+        "userAgentSummary": { "type": "string", "maxLength": 160 },
+        "lastVerifiedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "deviceId", "deviceName", "deviceSignature", "userAgentSummary", "lastVerifiedAt", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable login, lock, unlock, and security audit trail for the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "login",
+            "logout",
+            "lock",
+            "unlock_pin",
+            "unlock_qr",
+            "failed_unlock",
+            "vault_access",
+            "website_added",
+            "device_trusted",
+            "profile_updated",
+            "pin_updated"
+          ]
+        },
+        "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "deviceLabel": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "eventType", "description", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/Counter" },
+      "description": "Monotonic user ID counter (userSequence)."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile (strictly owner-readable/writable)."
+    },
+    "/users/{userId}/websites/{websiteId}": {
+      "schema": { "$ref": "#/entities/WebsiteRecord" },
+      "description": "Owner's saved websites and project deployments."
+    },
+    "/users/{userId}/vaultRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/VaultRecord" },
+      "description": "Owner's secure vault records with AES-256-GCM encrypted secrets."
+    },
+    "/users/{userId}/prompts/{promptId}": {
+      "schema": { "$ref": "#/entities/AiPrompt" },
+      "description": "Owner's saved ChatGPT and Google AI Studio prompts."
+    },
+    "/users/{userId}/digitalIds/{cardId}": {
+      "schema": { "$ref": "#/entities/DigitalIdRecord" },
+      "description": "Owner's Digital ID card record."
+    },
+    "/users/{userId}/qrRecords/{qrId}": {
+      "schema": { "$ref": "#/entities/QrRecord" },
+      "description": "Owner's QR code center records."
+    },
+    "/users/{userId}/securitySettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SecuritySettings" },
+      "description": "Owner's auto-lock and 6-digit PIN hash settings."
+    },
+    "/users/{userId}/trustedDevices/{deviceId}": {
+      "schema": { "$ref": "#/entities/TrustedDevice" },
+      "description": "Owner's registered trusted devices for QR unlock."
+    },
+    "/users/{userId}/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Owner's immutable security and login activity history."
+    }
+  }
+}
