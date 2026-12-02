@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import {
-  FileDown,
+  Shield,
+  Lock,
+  Unlock,
   QrCode,
+  RefreshCw,
+  Clock,
+  FileDown,
   Archive,
   FileJson,
   FileSpreadsheet,
@@ -9,8 +14,12 @@ import {
   Database,
   CheckCircle2,
   LogOut,
+  AlertTriangle,
 } from 'lucide-react';
+import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { useApp } from '../context/AppContext';
+import { apiSignQr } from '../lib/api';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { formatTimestamp } from '../lib/validation';
 import {
   exportAllQrCodesSheetPdf,
@@ -20,13 +29,77 @@ import {
   exportWebsitesJson,
   type PdfSortMode,
 } from '../lib/exporters';
+import type { AutoLockDuration } from '../types';
 
 export function SecuritySettingsView() {
-  const { profile, websites, vaultRecords, prompts, activityLogs, logout, pushToast } = useApp();
+  const {
+    firebaseUser,
+    profile,
+    securitySettings,
+    websites,
+    vaultRecords,
+    prompts,
+    activityLogs,
+    setActiveSection,
+    logout,
+    pushToast,
+  } = useApp();
 
   const [sortBy, setSortBy] = useState<PdfSortMode>('alphabetical');
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [rotatingQr, setRotatingQr] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  const durationOptions: { label: string; value: AutoLockDuration }[] = [
+    { label: 'Immediately (0 min)', value: 'immediately' },
+    { label: '1 minute', value: 1 },
+    { label: '5 minutes', value: 5 },
+    { label: '10 minutes (Recommended)', value: 10 },
+    { label: '15 minutes', value: 15 },
+    { label: '30 minutes', value: 30 },
+    { label: '1 hour', value: 60 },
+  ];
+
+  const handleUpdateLockSettings = async (enabled: boolean, duration: AutoLockDuration) => {
+    if (!firebaseUser) return;
+    setSavingSettings(true);
+    const path = `users/${firebaseUser.uid}/securitySettings/config`;
+    try {
+      await updateDoc(doc(db, path), {
+        appLockEnabled: enabled,
+        lockDuration: duration,
+        updatedAt: serverTimestamp(),
+      });
+      pushToast('success', 'Security Settings Saved', enabled ? `App Lock active (${duration})` : 'App Lock disabled');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleRotateUnlockQr = async () => {
+    if (!firebaseUser || !profile) return;
+    setRotatingQr(true);
+    const didPath = `users/${firebaseUser.uid}/digitalIds/primary`;
+    try {
+      const { token } = await apiSignQr({
+        qrType: 'digital_id',
+        rswId: profile.rswId,
+        displayName: profile.displayName,
+      });
+      await updateDoc(doc(db, didPath), {
+        verificationToken: token,
+        updatedAt: serverTimestamp(),
+      });
+      pushToast('success', 'Unlock QR Regenerated', 'Old QR credentials have been revoked successfully.');
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, didPath);
+    } finally {
+      setRotatingQr(false);
+    }
+  };
 
   const runExport = async (label: string, fn: () => Promise<void>, doneMsg: string) => {
     if (websites.length === 0) {
@@ -46,15 +119,18 @@ export function SecuritySettingsView() {
     }
   };
 
+  const isLocked = securitySettings?.appLockEnabled ?? false;
+  const currentDuration = securitySettings?.lockDuration ?? 10;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            Export Center & Activity History
+            App Lock & Security
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
-            Download complete multi-page PDFs, QR code sheets, ZIP image archives, JSON/CSV backups, and review your Firebase activity log.
+            Configure inactivity app lock, regenerate unlock QR credentials, and manage secure data exports.
           </p>
         </div>
 
@@ -68,15 +144,103 @@ export function SecuritySettingsView() {
         </button>
       </div>
 
+      {/* App Lock & Security Configuration Card */}
+      <section className="rounded-3xl bg-white border border-slate-200 shadow-sm p-6 sm:p-7 space-y-6">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-3">
+            <div className={`w-10 h-10 rounded-2xl flex items-center justify-center ${isLocked ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}`}>
+              {isLocked ? <Lock className="w-5 h-5" /> : <Unlock className="w-5 h-5" />}
+            </div>
+            <div>
+              <h3 className="font-display font-bold text-lg text-slate-900">
+                APP LOCK & SECURITY
+              </h3>
+              <p className="text-xs text-slate-500">
+                {isLocked ? `Active — Locks after ${currentDuration}` : 'App lock is currently disabled'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={savingSettings}
+            onClick={() => void handleUpdateLockSettings(!isLocked, currentDuration)}
+            className={`min-h-[40px] px-5 py-2 rounded-xl text-xs font-bold transition-all ${
+              isLocked
+                ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            {isLocked ? 'App Lock Enabled' : 'Enable App Lock'}
+          </button>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-6 items-center">
+          <div className="space-y-3">
+            <label className="block text-xs font-semibold text-slate-700">
+              Lock After Inactivity / Leaving App
+            </label>
+            <select
+              value={currentDuration}
+              onChange={(e) => {
+                const val = e.target.value;
+                const parsed: AutoLockDuration = val === 'immediately' ? 'immediately' : (Number(val) as AutoLockDuration);
+                void handleUpdateLockSettings(isLocked, parsed);
+              }}
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm font-semibold focus:bg-white focus:outline-none focus:border-blue-500"
+            >
+              {durationOptions.map((opt) => (
+                <option key={String(opt.value)} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              When you leave or close the application, elapsed time is checked against this duration. If expired, the secure QR Lock Screen appears automatically.
+            </p>
+          </div>
+
+          <div className="p-5 rounded-2xl bg-blue-50/70 border border-blue-200/80 space-y-3">
+            <div className="flex items-center gap-2">
+              <QrCode className="w-5 h-5 text-blue-600" />
+              <h4 className="font-display font-bold text-sm text-slate-900">
+                Unlock QR Credentials
+              </h4>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Your Digital ID card contains your secure unlock credential. If compromised, you can instantly regenerate and revoke old QR codes.
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                disabled={rotatingQr}
+                onClick={() => void handleRotateUnlockQr()}
+                className="min-h-[38px] px-4 py-2 rounded-xl rsw-gradient-btn text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${rotatingQr ? 'animate-spin' : ''}`} />
+                {rotatingQr ? 'Regenerating...' : 'Regenerate & Revoke Old QR'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSection('digital-id')}
+                className="min-h-[38px] px-4 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold"
+              >
+                View Digital ID Card
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Bulk Export Center */}
       <section className="rounded-3xl bg-white border border-slate-200 shadow-sm p-6 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h3 className="font-display font-bold text-lg text-slate-900">
-              All Websites PDF & Data Backup
+              DOWNLOAD ALL WEBSITES PDF & Exports
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Works seamlessly for 1, 10, 50, or 100+ websites with automatic cover page, page numbers, and print-sharp QR codes.
+              Generate a master multi-page PDF containing all saved websites, QR codes, and credentials.
             </p>
           </div>
 

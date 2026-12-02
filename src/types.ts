@@ -62,6 +62,7 @@ export const PROMPT_CATEGORIES = [
 
 export type PromptPlatform = 'ChatGPT' | 'Google AI Studio' | 'Both';
 export type AutoLockMinutes = 1 | 5 | 10 | 15;
+export type AutoLockDuration = 'immediately' | number;
 export type QrRecordType = 'website' | 'identity' | 'digital_id' | 'trusted_device';
 
 export type ActivityEventType =
@@ -175,6 +176,8 @@ export interface SecuritySettings {
   ownerId: string;
   autoLockEnabled: boolean;
   autoLockMinutes: AutoLockMinutes;
+  appLockEnabled?: boolean;
+  lockDuration?: AutoLockDuration;
   pinEnabled: boolean;
   pinHash?: string;
   pinSalt?: string;
