@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Copy, Mail, Globe, Shield, PlusCircle, Search, Check } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useApp } from '../context/AppContext';
 
 interface AccountSummaryRow {
@@ -90,8 +91,10 @@ export function AccountManagerView() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-2xl font-bold tracking-tight">Account Manager</h2>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            Account Manager
+          </h2>
+          <p className="text-sm text-slate-500 mt-1">
             Unified map of every Google Gmail and developer account linked across your websites and Secure Vault.
           </p>
         </div>
@@ -99,7 +102,7 @@ export function AccountManagerView() {
         <button
           type="button"
           onClick={() => setActiveSection('vault')}
-          className="min-h-[42px] px-4 py-2 rounded-xl rsw-gradient-btn text-white text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+          className="min-h-[44px] px-4 py-2.5 rounded-xl rsw-gradient-btn text-white text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
         >
           <PlusCircle className="w-4 h-4" />
           Add Account in Vault
@@ -108,28 +111,37 @@ export function AccountManagerView() {
 
       {/* Service Summary Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {CORE_SERVICES.map((svc) => {
+        {CORE_SERVICES.map((svc, idx) => {
           const count = accountRows.filter((r) => r.services.includes(svc)).length;
           const active = serviceFilter === svc;
           return (
-            <button
+            <motion.button
               key={svc}
               type="button"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, delay: idx * 0.03 }}
               onClick={() => setServiceFilter(active ? 'All' : svc)}
               className={`rounded-2xl p-4 text-left transition-all border ${
                 active
-                  ? 'rsw-gradient-btn text-white border-transparent'
-                  : 'rsw-surface hover:border-[#7C3AED]/50'
+                  ? 'rsw-gradient-btn text-white border-transparent shadow-md'
+                  : 'bg-white border-slate-200/90 hover:border-blue-300 shadow-xs'
               }`}
             >
-              <p className={`text-xs font-medium ${active ? 'text-white/85' : 'text-slate-500 dark:text-slate-400'}`}>
+              <p className={`text-xs font-semibold ${active ? 'text-white/90' : 'text-slate-500'}`}>
                 {svc}
               </p>
-              <p className="font-display text-2xl font-bold tabular-nums mt-1">{count}</p>
-              <p className={`text-[11px] mt-0.5 ${active ? 'text-white/80' : 'text-slate-500 dark:text-slate-400'}`}>
+              <p
+                className={`font-display text-2xl font-bold tabular-nums mt-1 ${
+                  active ? 'text-white' : 'text-slate-900'
+                }`}
+              >
+                {count}
+              </p>
+              <p className={`text-[11px] mt-0.5 ${active ? 'text-white/80' : 'text-slate-400'}`}>
                 unique account{count === 1 ? '' : 's'}
               </p>
-            </button>
+            </motion.button>
           );
         })}
       </div>
@@ -137,20 +149,20 @@ export function AccountManagerView() {
       {/* Search Bar */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search by Gmail address, service, or website name..."
-            className="w-full min-h-[42px] pl-10 pr-4 py-2 rounded-xl rsw-surface text-sm focus:outline-none focus:border-[#7C3AED]"
+            className="w-full min-h-[44px] pl-11 pr-4 py-2 rounded-2xl bg-white border border-slate-200/90 shadow-xs text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
           />
         </div>
         {serviceFilter !== 'All' && (
           <button
             type="button"
             onClick={() => setServiceFilter('All')}
-            className="min-h-[42px] px-4 rounded-xl bg-slate-100 dark:bg-white/8 text-xs font-semibold whitespace-nowrap"
+            className="min-h-[44px] px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold whitespace-nowrap transition-colors"
           >
             Clear Filter ({serviceFilter})
           </button>
@@ -158,37 +170,39 @@ export function AccountManagerView() {
       </div>
 
       {/* Accounts List */}
-      <div className="rounded-2xl rsw-surface overflow-hidden divide-y divide-slate-200/70 dark:divide-white/8">
+      <div className="rounded-3xl bg-white border border-slate-200/90 shadow-sm overflow-hidden divide-y divide-slate-100">
         {filtered.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+          <div className="p-12 text-center text-sm text-slate-500">
             No matching developer accounts found.
           </div>
         ) : (
           filtered.map((row) => (
             <div
               key={row.email}
-              className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-white/[0.02] transition-colors"
+              className="p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/80 transition-colors"
             >
               <div className="space-y-1.5 min-w-0">
                 <div className="flex items-center gap-2.5">
-                  <Mail className="w-4 h-4 text-[#06B6D4] shrink-0" />
-                  <p className="font-mono text-sm font-semibold truncate">{row.email}</p>
+                  <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <Mail className="w-4 h-4" />
+                  </div>
+                  <p className="font-mono text-sm font-bold text-slate-900 truncate">{row.email}</p>
                 </div>
 
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Services: <span className="font-medium">{row.services.join(' · ')}</span>
+                <p className="text-xs text-slate-600">
+                  Services: <span className="font-semibold text-slate-800">{row.services.join(' · ')}</span>
                 </p>
 
-                <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+                <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
                   {row.websites.length > 0 && (
                     <span className="inline-flex items-center gap-1.5">
-                      <Globe className="w-3.5 h-3.5 text-[#7C3AED]" />
+                      <Globe className="w-3.5 h-3.5 text-blue-600" />
                       Websites: {row.websites.join(', ')}
                     </span>
                   )}
                   {row.vaultTitles.length > 0 && (
                     <span className="inline-flex items-center gap-1.5">
-                      <Shield className="w-3.5 h-3.5 text-[#EC4899]" />
+                      <Shield className="w-3.5 h-3.5 text-emerald-600" />
                       Vault: {row.vaultTitles.join(', ')}
                     </span>
                   )}
@@ -198,11 +212,11 @@ export function AccountManagerView() {
               <button
                 type="button"
                 onClick={() => void copyEmail(row.email)}
-                className="min-h-[38px] px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/8 hover:bg-slate-200/70 dark:hover:bg-white/14 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
                 {copiedEmail === row.email ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[#06B6D4]" /> Copied
+                    <Check className="w-3.5 h-3.5 text-emerald-600" /> Copied
                   </>
                 ) : (
                   <>

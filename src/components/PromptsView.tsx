@@ -11,6 +11,7 @@ import {
   Check,
   AlertTriangle,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { deleteDoc, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { useApp } from '../context/AppContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
@@ -177,8 +178,10 @@ export function PromptsView() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-2xl font-bold tracking-tight">AI Prompt Manager</h2>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            AI Prompt Manager
+          </h2>
+          <p className="text-sm text-slate-500 mt-1">
             Save, search, favorite, and reuse your ChatGPT and Google AI Studio engineering prompts.
           </p>
         </div>
@@ -194,7 +197,7 @@ export function PromptsView() {
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="rounded-2xl rsw-surface p-4 flex flex-col lg:flex-row gap-3">
+      <div className="rounded-2xl bg-white border border-slate-200/90 shadow-sm p-4 flex flex-col lg:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -202,7 +205,7 @@ export function PromptsView() {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search prompt titles, project names, or prompt text..."
-            className="w-full min-h-[42px] pl-10 pr-4 py-2 rounded-xl bg-slate-100/80 dark:bg-white/5 text-sm focus:outline-none focus:border-[#7C3AED] border border-transparent"
+            className="w-full min-h-[42px] pl-10 pr-4 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 text-sm focus:bg-white focus:outline-none focus:border-blue-500"
           />
         </div>
 
@@ -211,7 +214,7 @@ export function PromptsView() {
             value={platformFilter}
             onChange={(e) => setPlatformFilter(e.target.value as 'All' | PromptPlatform)}
             aria-label="Filter by AI platform"
-            className="min-h-[42px] px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-[#1E1942] border border-slate-200/70 dark:border-white/10 text-xs font-medium focus:outline-none"
+            className="min-h-[42px] px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold focus:outline-none focus:border-blue-500"
           >
             <option value="All">All Platforms</option>
             <option value="Google AI Studio">Google AI Studio</option>
@@ -223,7 +226,7 @@ export function PromptsView() {
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             aria-label="Filter by category"
-            className="min-h-[42px] px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-[#1E1942] border border-slate-200/70 dark:border-white/10 text-xs font-medium focus:outline-none"
+            className="min-h-[42px] px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold focus:outline-none focus:border-blue-500"
           >
             <option value="All">All Categories</option>
             {PROMPT_CATEGORIES.map((c) => (
@@ -236,10 +239,10 @@ export function PromptsView() {
           <button
             type="button"
             onClick={() => setFavoritesOnly((f) => !f)}
-            className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+            className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap border ${
               favoritesOnly
-                ? 'bg-[#EC4899] text-white'
-                : 'bg-slate-100/80 dark:bg-white/5 text-slate-600 dark:text-slate-300'
+                ? 'bg-amber-500 text-white border-amber-500'
+                : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-amber-300'
             }`}
           >
             <Star className={`w-3.5 h-3.5 ${favoritesOnly ? 'fill-current' : ''}`} />
@@ -250,12 +253,14 @@ export function PromptsView() {
 
       {/* Prompt Cards */}
       {filteredPrompts.length === 0 ? (
-        <div className="rounded-3xl rsw-surface p-12 text-center">
-          <Sparkles className="w-10 h-10 text-[#EC4899] mx-auto mb-3 opacity-85" />
-          <h3 className="font-display text-lg font-semibold">
+        <div className="rounded-3xl bg-white border border-slate-200/90 shadow-sm p-12 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 mx-auto mb-4 flex items-center justify-center">
+            <Sparkles className="w-7 h-7" />
+          </div>
+          <h3 className="font-display text-lg font-bold text-slate-900">
             {prompts.length === 0 ? 'No saved prompts yet' : 'No matching prompts'}
           </h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
+          <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
             Store your best ChatGPT and Google AI Studio prompts organized by project so you never lose a winning blueprint.
           </p>
           {prompts.length === 0 && (
@@ -270,15 +275,21 @@ export function PromptsView() {
         </div>
       ) : (
         <div className="grid lg:grid-cols-2 gap-5">
-          {filteredPrompts.map((p) => (
-            <article key={p.id} className="rounded-2xl rsw-surface p-5 flex flex-col justify-between gap-4">
+          {filteredPrompts.map((p, idx) => (
+            <motion.article
+              key={p.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, delay: Math.min(idx * 0.03, 0.2) }}
+              className="rounded-3xl bg-white border border-slate-200/90 shadow-sm hover:shadow-md hover:border-blue-200 transition-all p-5 sm:p-6 flex flex-col justify-between gap-4"
+            >
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs text-[#7C3AED] dark:text-[#06B6D4] font-medium truncate">
+                    <p className="text-xs text-blue-600 font-semibold truncate">
                       {p.projectName} · {p.platform} · {p.category}
                     </p>
-                    <h3 className="font-display font-semibold text-base mt-0.5 truncate">
+                    <h3 className="font-display font-bold text-lg text-slate-900 mt-0.5 truncate">
                       {p.title}
                     </h3>
                   </div>
@@ -289,21 +300,21 @@ export function PromptsView() {
                     aria-label={p.isFavorite ? 'Remove from favorites' : 'Mark as favorite'}
                     className={`p-2 rounded-xl transition-colors shrink-0 ${
                       p.isFavorite
-                        ? 'text-[#EC4899] bg-[#EC4899]/12'
-                        : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10'
+                        ? 'text-amber-500 bg-amber-50'
+                        : 'text-slate-400 hover:bg-slate-100 hover:text-amber-500'
                     }`}
                   >
                     <Star className={`w-4 h-4 ${p.isFavorite ? 'fill-current' : ''}`} />
                   </button>
                 </div>
 
-                <pre className="p-3.5 rounded-xl bg-slate-100/80 dark:bg-[#100D25] border border-slate-200/70 dark:border-white/8 text-xs font-mono whitespace-pre-wrap max-h-44 overflow-y-auto leading-relaxed">
+                <pre className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs font-mono text-slate-800 whitespace-pre-wrap max-h-48 overflow-y-auto leading-relaxed">
                   {p.promptText}
                 </pre>
               </div>
 
-              <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200/70 dark:border-white/8">
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                <span className="text-[11px] text-slate-500">
                   Created {formatTimestamp(p.createdAt)}
                 </span>
 
@@ -311,7 +322,7 @@ export function PromptsView() {
                   <button
                     type="button"
                     onClick={() => void handleCopyPrompt(p)}
-                    className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#7C3AED]/12 text-[#7C3AED] dark:text-[#C4B5FD] hover:bg-[#7C3AED]/20 text-xs font-semibold inline-flex items-center gap-1.5"
+                    className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                   >
                     {copiedId === p.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     {copiedId === p.id ? 'Copied' : 'Copy'}
@@ -320,7 +331,7 @@ export function PromptsView() {
                     type="button"
                     onClick={() => openEditModal(p)}
                     aria-label="Edit prompt"
-                    className="min-h-[36px] min-w-[36px] rounded-xl bg-slate-100 dark:bg-white/6 hover:bg-slate-200/70 dark:hover:bg-white/12 inline-flex items-center justify-center"
+                    className="min-h-[36px] min-w-[36px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 inline-flex items-center justify-center transition-colors"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                   </button>
@@ -328,13 +339,13 @@ export function PromptsView() {
                     type="button"
                     onClick={() => setDeleteTarget(p)}
                     aria-label="Delete prompt"
-                    className="min-h-[36px] min-w-[36px] rounded-xl bg-[#EC4899]/10 hover:bg-[#EC4899]/20 text-[#EC4899] inline-flex items-center justify-center"
+                    className="min-h-[36px] min-w-[36px] rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
-            </article>
+            </motion.article>
           ))}
         </div>
       )}
@@ -342,28 +353,28 @@ export function PromptsView() {
       {/* Add / Edit Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
           onClick={() => !saving && setModalOpen(false)}
         >
           <div
-            className="max-w-2xl w-full rounded-3xl rsw-surface p-6 sm:p-7 shadow-2xl my-8 max-h-[90vh] overflow-y-auto"
+            className="max-w-2xl w-full rounded-3xl bg-white border border-slate-200 p-6 sm:p-7 shadow-2xl my-8 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-5">
-              <h3 className="font-display text-lg font-bold">
+              <h3 className="font-display text-lg font-bold text-slate-900">
                 {editingPrompt ? 'Edit AI Prompt' : 'Save AI Prompt'}
               </h3>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10"
+                className="p-2 rounded-xl hover:bg-slate-100 text-slate-500"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {formError && (
-              <div className="mb-4 rounded-xl bg-[#EC4899]/12 border border-[#EC4899]/30 px-3.5 py-2.5 text-xs text-[#EC4899]">
+              <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-600 font-medium">
                 {formError}
               </div>
             )}
@@ -371,7 +382,7 @@ export function PromptsView() {
             <form onSubmit={handleSave} className="space-y-4">
               <div className="grid sm:grid-cols-2 gap-4">
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                  <span className="text-xs font-semibold text-slate-700">
                     Prompt Title *
                   </span>
                   <input
@@ -381,12 +392,12 @@ export function PromptsView() {
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g. Firebase RBAC Architecture Prompt"
-                    className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 text-sm focus:outline-none focus:border-[#7C3AED]"
+                    className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:bg-white focus:outline-none focus:border-blue-500"
                   />
                 </label>
 
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                  <span className="text-xs font-semibold text-slate-700">
                     Project Name *
                   </span>
                   <input
@@ -396,20 +407,20 @@ export function PromptsView() {
                     value={projectName}
                     onChange={(e) => setProjectName(e.target.value)}
                     placeholder="e.g. RIKZEN SAFE WORLD"
-                    className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 text-sm focus:outline-none focus:border-[#7C3AED]"
+                    className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:bg-white focus:outline-none focus:border-blue-500"
                   />
                 </label>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4">
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                  <span className="text-xs font-semibold text-slate-700">
                     Platform
                   </span>
                   <select
                     value={platform}
                     onChange={(e) => setPlatform(e.target.value as PromptPlatform)}
-                    className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-[#1E1942] border border-slate-200/70 dark:border-white/10 text-sm focus:outline-none"
+                    className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:bg-white focus:outline-none focus:border-blue-500"
                   >
                     <option value="Google AI Studio">Google AI Studio</option>
                     <option value="ChatGPT">ChatGPT</option>
@@ -418,13 +429,13 @@ export function PromptsView() {
                 </label>
 
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                  <span className="text-xs font-semibold text-slate-700">
                     Category
                   </span>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-[#1E1942] border border-slate-200/70 dark:border-white/10 text-sm focus:outline-none"
+                    className="w-full min-h-[42px] px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:bg-white focus:outline-none focus:border-blue-500"
                   >
                     {PROMPT_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -436,7 +447,7 @@ export function PromptsView() {
               </div>
 
               <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                <span className="text-xs font-semibold text-slate-700">
                   Complete Prompt *
                 </span>
                 <textarea
@@ -446,16 +457,16 @@ export function PromptsView() {
                   value={promptText}
                   onChange={(e) => setPromptText(e.target.value)}
                   placeholder="Write or paste the complete prompt here..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 text-xs font-mono focus:outline-none focus:border-[#7C3AED]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs font-mono focus:bg-white focus:outline-none focus:border-blue-500"
                 />
               </label>
 
-              <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={isFavorite}
                   onChange={(e) => setIsFavorite(e.target.checked)}
-                  className="rounded accent-[#EC4899]"
+                  className="rounded accent-amber-500"
                 />
                 Mark as Favorite Prompt
               </label>
@@ -465,7 +476,7 @@ export function PromptsView() {
                   type="button"
                   disabled={saving}
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-white/8 text-sm font-medium"
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium"
                 >
                   Cancel
                 </button>
@@ -485,28 +496,28 @@ export function PromptsView() {
       {/* Delete Confirmation */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => !deleting && setDeleteTarget(null)}
         >
           <div
-            className="max-w-md w-full rounded-3xl rsw-surface p-6 shadow-2xl"
+            className="max-w-md w-full rounded-3xl bg-white border border-slate-200 p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-3 mb-3">
-              <div className="w-10 h-10 rounded-xl bg-[#EC4899]/15 text-[#EC4899] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5" />
               </div>
-              <h3 className="font-display text-lg font-bold">Delete Prompt?</h3>
+              <h3 className="font-display text-lg font-bold text-slate-900">Delete Prompt?</h3>
             </div>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
-              Permanently delete <span className="font-semibold">{deleteTarget.title}</span>?
+            <p className="text-sm text-slate-600">
+              Permanently delete <span className="font-semibold text-slate-900">{deleteTarget.title}</span>?
             </p>
             <div className="mt-6 flex items-center justify-end gap-3">
               <button
                 type="button"
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/8 text-sm font-medium"
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium"
               >
                 Cancel
               </button>
@@ -514,7 +525,7 @@ export function PromptsView() {
                 type="button"
                 disabled={deleting}
                 onClick={() => void handleDelete()}
-                className="px-4 py-2 rounded-xl bg-[#EC4899] text-white text-sm font-semibold"
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold"
               >
                 {deleting ? 'Deleting...' : 'Delete'}
               </button>
